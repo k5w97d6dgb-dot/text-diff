@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텍스트 비교기 · Diff Checker — 무료 온라인 텍스트 차이 비교</title>
+<meta name="description" content="두 텍스트의 차이를 줄과 글자까지 비교하는 무료 텍스트 비교기(Diff Checker)입니다. 자체 구현 Myers diff로 줄 단위 차이를 찾고 한글 조사 1글자 변경까지 글자 단위로 강조합니다. 나란히 보기·합쳐 보기, 공백·빈 줄·대소문자 무시 옵션, 한글 정규화(NFC)·줄바꿈(CRLF→LF) 자동 처리, Unified 복사, .diff·.txt 저장, HTML 리포트 내보내기. 100% 브라우저 로컬 처리로 서버에 전송하지 않습니다.">
+<meta name="keywords" content="텍스트 비교, 텍스트 차이, diff checker, diff 비교기, 두 텍스트 비교, 문자열 비교, 파일 비교, 유니코드 diff, 한글 텍스트 비교, 한글 NFC NFD, 줄바꿈 정규화, CRLF LF, Unified diff, HTML 리포트, 무료 diff 도구, 브라우저 로컬 처리">
+<meta name="author" content="디지털 꿀팁 연구소 (Digital Tips Lab)">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://k5w97d6dgb-dot.github.io/text-diff/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="텍스트 비교기 · Diff Checker">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="텍스트 비교기 · Diff Checker — 줄과 글자까지 한눈에">
+<meta property="og:description" content="두 텍스트를 붙여넣으면 줄 단위 Myers diff와 글자 단위 변경 강조로 차이를 보여 줍니다. 나란히·합쳐 보기, 무시 옵션 3종, 한글 정규화(NFC), CRLF→LF 자동 정규화, Unified 복사, .diff·.txt·HTML 리포트. 100% 브라우저 로컬 처리.">
+<meta property="og:url" content="https://k5w97d6dgb-dot.github.io/text-diff/">
+<meta property="og:image" content="https://k5w97d6dgb-dot.github.io/text-diff/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="텍스트 비교기 · Diff Checker — 줄과 글자까지 비교하는 무료 텍스트 차이 비교 도구 미리보기">
+<meta name="twitter:image:alt" content="텍스트 비교기 · Diff Checker — 줄과 글자까지 비교하는 무료 텍스트 차이 비교 도구 미리보기">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="텍스트 비교기 · Diff Checker — 줄과 글자까지 한눈에">
+<meta name="twitter:description" content="줄 단위 Myers diff · 글자 단위 강조 · 나란히/합쳐 보기 · 공백·빈 줄·대소문자 옵션 · 한글 NFC 정규화 · CRLF→LF · Unified 복사 · .diff·.txt·HTML 리포트. 100% 브라우저 처리.">
+<meta name="twitter:image" content="https://k5w97d6dgb-dot.github.io/text-diff/og-image.png">
+<meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Ctext x='50' y='64' font-family='Arial,sans-serif' font-size='40' font-weight='700' fill='white' text-anchor='middle'%3E%E2%89%A0%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "텍스트 비교기 · Diff Checker — 줄과 글자까지 한눈에",
+  "url": "https://k5w97d6dgb-dot.github.io/text-diff/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any (Web Browser)",
+  "inLanguage": "ko",
+  "description": "두 텍스트를 붙여넣으면 직접 구현한 Myers O((N+M)·D) 알고리즘으로 줄 단위 차이를 찾고, 같은 개수로 대응하는 변경 줄 안에서는 grapheme 단위 글자 diff로 바뀐 글자만 강조하는 무료 텍스트 비교기. 나란히 보기와 합쳐 보기(Unified), 공백·빈 줄·대소문자 무시 옵션, 한글 정규화(NFC) 옵션(기본 켬)·CRLF→LF 줄바꿈 정규화, 추가·삭제·변경·동일 줄 통계, Unified 복사, .diff·.txt 저장, HTML 리포트 내보내기. 100% 브라우저 로컬 처리로 서버에 전송하지 않는다.",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+  "featureList": [
+    "Myers O((N+M)·D) 줄 단위 diff — 전체 LCS 표 없이 중간 스네이크 분할로 계산",
+    "같은 개수로 대응하는 변경 줄의 글자 단위 강조(한글 조사 1글자, 이모지·결합 문자 grapheme)",
+    "나란히 보기(Side-by-side)와 합쳐 보기(Unified) 전환",
+    "추가 줄·삭제 줄·변경 줄·동일 줄 통계",
+    "공백 무시 · 빈 줄 무시 · 대소문자 무시 옵션",
+    "한글 정규화(NFC) 옵션(기본 켬) — 맥·윈도우에서 복사한 같은 한글을 같게 비교하고 화면·저장본은 원문 유지",
+    "CRLF·CR 줄바꿈 자동 정규화 — 윈도우에서 붙여넣은 글도 줄이 어긋나지 않음",
+    "인라인 글자 강조 총량 상한 50,000자 — 초과 시 남은 줄은 줄 단위 변경으로만 표시",
+    "문서·JSON 예시 채우기, 두 입력 바꾸기, 전체 초기화",
+    "Unified 텍스트 복사, .diff·.txt 저장, HTML 리포트 내보내기(모든 사용자 텍스트 완전 이스케이프)",
+    "입력 상한 칸별 3,000줄 · 200,000자(두 칸 합산 최대 6,000줄) — 초과 시 즉시 안내 후 중단",
+    "100% 브라우저 로컬 처리(서버 전송·쿠키·브라우저 저장소·외부 라이브러리 없음)"
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#tool">텍스트 비교기로 바로가기</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="https://k5w97d6dgb-dot.github.io/" aria-label="전체 도구 허브 — 디지털 꿀팁 연구소">
+      <span class="brand-mark" aria-hidden="true">DIFF</span>
+      <span class="brand-text">텍스트 비교기</span>
+    </a>
+    <nav class="header-nav" aria-label="주요 메뉴">
+      <a href="#tool">텍스트 비교</a>
+      <a href="#howto">사용법</a>
+      <a href="#guide">읽는 법</a>
+      <a href="#faq">FAQ</a>
+      <button id="themeToggle" class="theme-toggle" type="button" aria-label="라이트·다크 테마 전환" title="테마 전환">
+        <span class="theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="trust-badge" role="note">
+        <span class="dot" aria-hidden="true"></span>
+        100% 브라우저 로컬 처리 · 서버 전송 없음 · 외부 라이브러리 0
+      </span>
+      <h1>텍스트 비교기, 두 글의 차이를<br>줄과 글자까지 한눈에</h1>
+      <p class="lead">원본과 수정본을 붙여넣으면 <strong>줄 단위 Myers diff</strong>로 차이를 찾고, 바뀐 줄 안에서는 <strong>글자 단위</strong>로 어디가 달라졌는지 강조합니다.<br class="pc-only">
+        나란히 보기·합쳐 보기 전환, 공백·빈 줄·대소문자 무시 옵션, Unified 복사와 <strong>.diff·.txt·HTML 리포트</strong> 내보내기까지 모두 브라우저 안에서 처리합니다.</p>
+      <ul class="hero-points">
+        <li>줄 단위 Myers diff</li>
+        <li>글자 단위 변경 강조</li>
+        <li>나란히 보기 · 합쳐 보기</li>
+        <li>공백 · 빈 줄 · 대소문자 옵션</li>
+        <li>한글 NFC 정규화 · CRLF 처리</li>
+        <li>Unified 복사 · .diff · .txt</li>
+        <li>HTML 리포트 내보내기</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="tool" class="tools" aria-label="텍스트 비교기">
+    <div class="wrap">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>원본과 수정본을 붙여넣고 차이 비교하기</h2>
+          <p>두 입력창에 텍스트를 붙여넣으면 입력을 멈춘 뒤 잠깐(약 0.16초) 후 자동으로 다시 비교합니다. <strong>문서 예시</strong>·<strong>JSON 예시</strong>로 바로 써 보고, <strong>두 입력 바꾸기</strong>로 원본과 수정본을 맞바꿀 수 있습니다. 옵션과 보기 모드는 누르는 즉시 반영됩니다.</p>
+        </div>
+
+        <div class="local-note top-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <p><strong>100% 브라우저 로컬 처리.</strong> 붙여넣은 두 텍스트는 이 기기의 브라우저 메모리 안에서만 비교되며, 서버로 보내거나 외부 라이브러리·분석 도구를 불러오지 않습니다.</p>
+        </div>
+
+        <div class="diff-inputs">
+          <div class="control-group">
+            <label class="control-label" for="leftInput">1. 원본 텍스트 <span class="label-sub">— 비교 기준</span></label>
+            <textarea id="leftInput" class="field-area diff-input" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="여기에 원본 텍스트를 붙여넣으세요" aria-describedby="leftCount"></textarea>
+            <p class="field-hint"><span id="leftCount">0줄 · 0자</span> · 이 칸 최대 3,000줄 / 200,000자 (두 칸 합산 최대 6,000줄)</p>
+          </div>
+          <div class="control-group">
+            <label class="control-label" for="rightInput">2. 수정본 텍스트 <span class="label-sub">— 바뀐 텍스트</span></label>
+            <textarea id="rightInput" class="field-area diff-input" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="여기에 수정본 텍스트를 붙여넣으세요" aria-describedby="rightCount"></textarea>
+            <p class="field-hint"><span id="rightCount">0줄 · 0자</span> · 이 칸 최대 3,000줄 / 200,000자 (두 칸 합산 최대 6,000줄)</p>
+          </div>
+        </div>
+
+        <div class="actions-row tight">
+          <button type="button" class="btn btn-small btn-secondary" id="sampleDocBtn">문서 예시</button>
+          <button type="button" class="btn btn-small btn-secondary" id="sampleJsonBtn">JSON 예시</button>
+          <button type="button" class="btn btn-small btn-secondary" id="swapBtn">두 입력 바꾸기 (Swap)</button>
+          <button type="button" class="btn btn-small btn-secondary" id="clearBtn">전체 초기화</button>
+        </div>
+
+        <div class="toolbar-grid">
+          <div class="control-group">
+            <span class="control-label" id="optionsLabel">3. 비교 옵션 <span class="label-sub">— 비교 규칙 설정</span></span>
+            <div class="check-row" role="group" aria-labelledby="optionsLabel">
+              <label class="check-item" for="optNfc">
+                <input type="checkbox" id="optNfc" checked="checked">
+                <span><b>한글 정규화 (NFC) — 기본 켬</b><small>맥에서 복사한 한글(NFD)과 윈도우 한글(NFC)을 같은 글자로 보고 비교합니다. 비교할 때만 적용하고 화면·저장본·복사본은 원문 그대로 유지합니다.</small></span>
+              </label>
+              <label class="check-item" for="optWhitespace">
+                <input type="checkbox" id="optWhitespace">
+                <span><b>공백 무시</b><small>연속 공백·탭은 1칸으로, 줄 앞뒤 공백은 없는 것으로 보고 비교합니다.</small></span>
+              </label>
+              <label class="check-item" for="optBlankLines">
+                <input type="checkbox" id="optBlankLines">
+                <span><b>빈 줄 무시</b><small>빈 줄과 공백만 있는 줄을 비교 대상에서 뺍니다. 줄 번호도 비교 대상 기준으로 다시 매깁니다.</small></span>
+              </label>
+              <label class="check-item" for="optCase">
+                <input type="checkbox" id="optCase">
+                <span><b>대소문자 무시</b><small>영문 A와 a를 같은 글자로 보고 비교합니다. 화면에는 원래 대소문자 그대로 표시합니다.</small></span>
+              </label>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label" id="viewLabel">4. 보기 모드 <span class="label-sub">— 결과 표시 방식</span></span>
+            <div class="chip-row" id="viewGroup" role="group" aria-labelledby="viewLabel">
+              <button type="button" class="chip is-active" id="viewSideBtn" aria-pressed="true">나란히 보기</button>
+              <button type="button" class="chip" id="viewUnifiedBtn" aria-pressed="false">합쳐 보기 (Unified)</button>
+            </div>
+            <p class="field-hint">나란히 보기는 원본(왼쪽)과 수정본(오른쪽)을 같은 높이로 맞춰 보여 주고, 합쳐 보기는 표준 Unified diff처럼 한 줄씩 &minus;(삭제)와 +(추가) 기호로 보여 줍니다. 두 보기 모두 바뀐 줄 안의 바뀐 글자를 색으로 강조합니다.</p>
+          </div>
+        </div>
+
+        <div class="error-box" id="errorBox" role="alert" hidden>
+          <p class="error-title" id="errorTitle">입력 상한 초과 — 비교를 중단했습니다</p>
+          <p class="error-detail" id="errorDetail"></p>
+        </div>
+
+        <div class="stats-bar" aria-label="차이 통계">
+          <h3>차이 통계</h3>
+          <ul class="stats-list">
+            <li class="stat-chip stat-add">추가 <strong id="statAdded">0</strong>줄</li>
+            <li class="stat-chip stat-del">삭제 <strong id="statRemoved">0</strong>줄</li>
+            <li class="stat-chip stat-chg">변경 <strong id="statChanged">0</strong>줄</li>
+            <li class="stat-chip stat-same">동일 <strong id="statSame">0</strong>줄</li>
+          </ul>
+        </div>
+
+        <section class="output-section" id="outputSection" aria-label="비교 결과">
+          <div class="result-head">
+            <h3>비교 결과</h3>
+            <span class="result-note" id="resultMeta" aria-live="polite">비교를 기다리는 중입니다.</span>
+            <span class="result-actions">
+              <button type="button" class="btn btn-small btn-primary" id="copyUnifiedBtn" disabled>Unified 복사</button>
+              <button type="button" class="btn btn-small btn-secondary" id="downloadDiffBtn" disabled>.diff 저장</button>
+              <button type="button" class="btn btn-small btn-secondary" id="downloadTxtBtn" disabled>.txt 저장</button>
+              <button type="button" class="btn btn-small btn-secondary" id="exportHtmlBtn" disabled>HTML 리포트</button>
+            </span>
+          </div>
+          <div class="tab-panel" id="panelSide">
+            <div class="diff-scroll" id="diffSide" aria-label="나란히 보기 비교 결과"></div>
+          </div>
+          <div class="tab-panel" id="panelUnified" hidden>
+            <div class="diff-scroll" id="diffUnified" aria-label="합쳐 보기 비교 결과"></div>
+          </div>
+          <p class="inline-limit-note" id="inlineLimitNote" role="status" hidden></p>
+          <p class="field-hint">복사·저장한 결과는 모두 이 브라우저에서 만든 텍스트이며 어디로도 자동 전송되지 않습니다. HTML 리포트는 파일 하나로 열리는 자체 포함 문서이고, 스크립트를 넣지 않습니다.</p>
+        </section>
+
+        <div class="local-note bottom-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <p><strong>100% 브라우저 로컬 처리.</strong> 입력한 텍스트와 비교 결과는 서버로 전송되지 않고, 쿠키·브라우저 저장소에도 저장하지 않습니다. 외부 스크립트·CDN·분석 도구·iframe을 불러오지 않으며, 페이지를 새로 고치면 입력한 내용과 결과는 사라집니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="howto" class="howto">
+    <div class="wrap">
+      <h2>사용법</h2>
+      <ol class="steps four">
+        <li>
+          <span class="step-num">1</span>
+          <h3>두 텍스트 붙여넣기</h3>
+          <p>왼쪽 <strong>원본 텍스트</strong>와 오른쪽 <strong>수정본 텍스트</strong> 입력창에 비교할 글을 붙여넣습니다. <strong>문서 예시</strong>·<strong>JSON 예시</strong> 버튼으로 바로 연습해 볼 수도 있습니다.</p>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <h3>옵션 · 보기 모드 고르기</h3>
+          <p>공백 무시·빈 줄 무시·대소문자 무시는 필요할 때만 켜고, <strong>한글 정규화 (NFC)</strong>는 기본 켜진 상태로 둡니다. <strong>나란히 보기</strong>와 <strong>합쳐 보기</strong> 중 편한 표시를 고르면 바꾸는 즉시 다시 계산됩니다.</p>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <h3>통계와 강조 확인</h3>
+          <p>추가·삭제·변경·동일 줄 수를 먼저 보고, 빨간 삭제 줄과 초록 추가 줄, 그 안에서 한 겹 더 강조된 <strong>바뀐 글자</strong>를 확인합니다.</p>
+        </li>
+        <li>
+          <span class="step-num">4</span>
+          <h3>복사 · 저장 · 리포트</h3>
+          <p><strong>Unified 복사</strong>로 합쳐 보기 텍스트를 복사하고, <strong>.diff</strong>·<strong>.txt</strong>로 저장하거나 <strong>HTML 리포트</strong>를 내려받아 기록으로 남깁니다.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="guide" class="guide">
+    <div class="wrap">
+      <h2>diff 결과 읽는 법</h2>
+      <p>이 도구는 외부 diff 라이브러리 없이 브라우저 안에서 직접 계산합니다. 같은 입력이면 언제나 같은 결과가 나오고, 어떤 내용도 서버로 나가지 않습니다.</p>
+      <div class="guide-grid">
+        <div class="guide-item">
+          <h3>줄 단위 Myers diff</h3>
+          <p>편집 거리 D를 0부터 하나씩 늘려 가며 두 텍스트가 만나는 지점을 찾는 Myers 알고리즘을 씁니다. 계산 시간은 O((N+M)·D)이고, 전체 LCS 2차원 표를 만들지 않습니다. 중간에서 만나는 지점(중간 스네이크)을 찾아 범위를 반으로 나눠 처리하므로 메모리도 N+M 수준으로 유지됩니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>통계 네 가지</h3>
+          <p><strong>추가</strong>는 원본에 없던 줄, <strong>삭제</strong>는 수정본에 남지 않은 줄, <strong>변경</strong>은 같은 자리에서 줄 수가 같은 삭제·추가 묶음이 1:1로 대응한 줄, <strong>동일</strong>은 양쪽에 똑같이 남은 줄입니다. 줄 수가 다른 묶음은 겹치는 만큼만 변경으로 묶고 나머지는 추가·삭제로 셉니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>한 글자 차이까지 강조</h3>
+          <p>같은 개수로 대응하는 변경 줄에서는 <code>Intl.Segmenter</code>(grapheme 단위)로 글자를 나눈 뒤 글자 단위 Myers diff를 한 번 더 돌립니다. 그래서 <code>사과가 맛있다</code>가 <code>사과는 맛있다</code>로 바뀌면 <code>가</code>와 <code>는</code>만 정확히 강조됩니다. 이모지 ZWJ 조합과 결합 문자(예: e + 악센트)도 한 글자로 다룹니다. 단일 변경 줄 쌍의 두 줄 합이 2,000 grapheme을 넘거나, 전체 인라인 강조 대상 합이 50,000자를 넘으면 화면이 멈추지 않도록 인라인 강조를 생략하고 남은 줄은 줄 단위 변경으로만 표시합니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>비교 옵션 4가지 · 줄바꿈·한글 정규화</h3>
+          <p><strong>공백 무시</strong>는 줄 안의 연속 공백·탭을 한 칸으로 줄이고 앞뒤 공백을 빼고 비교합니다. <strong>빈 줄 무시</strong>는 빈 줄과 공백만 있는 줄을 비교 대상에서 뺍니다. <strong>대소문자 무시</strong>는 영문 A와 a를 같은 글자로 봅니다. <strong>한글 정규화 (NFC)</strong>는 기본 켬으로, 맥에서 복사한 자모 분리형(NFD) 한글과 윈도우 완성형(NFC) 한글을 같은 글자로 보고 비교합니다. 또 비교 전에 윈도우 줄바꿈(CRLF)과 옛 맥 줄바꿈(CR)을 LF로 자동 정규화합니다. 모든 옵션은 비교 판정에만 쓰고 화면·저장본·복사본은 원문 그대로 표시합니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>입력 상한 — 칸별 3,000줄 · 200,000자</h3>
+          <p>입력 상한은 <strong>칸별 기준</strong>입니다. 각 입력 칸마다 최대 3,000줄 · 200,000자까지 비교할 수 있고, 두 칸 합산 최대 6,000줄 · 400,000자입니다. 한 칸이라도 3,000줄이나 200,000자를 넘으면 계산을 시작하지 않고 즉시 <strong>입력이 너무 큽니다</strong> 안내를 띄웁니다. 아주 큰 텍스트로 탭이 멈추는 일을 막기 위한 상한이며, 줄이거나 나눠서 비교하면 됩니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>안전한 화면 표시</h3>
+          <p>입력에서 나온 모든 글자는 <code>textContent</code>와 DOM 노드 생성으로만 화면에 넣습니다. HTML 마크업 문자열을 DOM에 주입하는 API를 쓰지 않으므로 입력에 스크립트 태그나 HTML 코드가 들어 있어도 실행되지 않고 글자 그대로 보입니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>HTML 리포트도 같은 규칙</h3>
+          <p>내보내는 HTML 리포트는 모든 사용자 텍스트와 이름·제목에서 <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, 큰따옴표, 작은따옴표 다섯 글자를 모두 이스케이프한 뒤 조립합니다. 리포트에는 스크립트가 없고 외부 리소스도 불러오지 않아 파일 하나로 안전하게 열립니다.</p>
+        </div>
+        <div class="guide-item">
+          <h3>내보내기 형식</h3>
+          <p><strong>Unified 복사</strong>는 <code>--- 원본</code>·<code>+++ 수정본</code> 머리말과 문맥 3줄짜리 <code>@@ -a,b +c,d @@</code> 헝크로 이뤄진 표준 형식입니다. <strong>.diff</strong>는 같은 내용을, <strong>.txt</strong>는 옵션·통계 요약을 앞에 붙인 텍스트 리포트를, <strong>HTML 리포트</strong>는 색과 글자 강조가 살아 있는 표 문서를 내려받습니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="notation" class="notation">
+    <div class="wrap">
+      <h2>결과 표시 기호</h2>
+      <p class="section-lead">나란히 보기와 합쳐 보기에서 같은 뜻으로 쓰는 색과 기호입니다. 바뀐 줄 안에서는 한 겹 더 진한 색으로 바뀐 글자만 칠합니다.</p>
+      <div class="table-wrap">
+        <table class="symbol-table">
+          <caption>텍스트 비교 결과의 기호와 색</caption>
+          <thead>
+            <tr>
+              <th scope="col">표시</th>
+              <th scope="col">의미</th>
+              <th scope="col">어디에 보이나요</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="g-symbol-demo">공백</span></td>
+              <td>양쪽에 똑같이 남은 동일한 줄</td>
+              <td>나란히 보기의 양쪽, 합쳐 보기의 문맥 줄</td>
+            </tr>
+            <tr>
+              <td><span class="g-symbol-demo g-symbol-del">&minus; 삭제</span></td>
+              <td>수정본에서 사라진 원본 줄</td>
+              <td>나란히 보기 왼쪽(빨강), 합쳐 보기의 &minus; 줄</td>
+            </tr>
+            <tr>
+              <td><span class="g-symbol-demo g-symbol-ins">+ 추가</span></td>
+              <td>원본에 없던 새 줄</td>
+              <td>나란히 보기 오른쪽(초록), 합쳐 보기의 + 줄</td>
+            </tr>
+            <tr>
+              <td><span class="g-symbol-demo g-symbol-chg">변경 줄</span></td>
+              <td>같은 자리에서 1:1로 바뀐 줄 — 왼쪽은 삭제 색, 오른쪽은 추가 색</td>
+              <td>나란히 보기와 합쳐 보기 공통, 안쪽의 진한 색이 바뀐 글자</td>
+            </tr>
+            <tr>
+              <td><span class="g-symbol-demo g-symbol-chg">차이 통계</span></td>
+              <td>추가 줄 · 삭제 줄 · 변경 줄 · 동일 줄의 개수</td>
+              <td>결과 위 통계 막대와 HTML 리포트 머리말</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="faq">
+    <div class="wrap">
+      <h2>자주 묻는 질문</h2>
+      <details>
+        <summary>텍스트 비교기(Diff Checker)는 어떤 기능이 있나요?</summary>
+        <p>두 텍스트를 줄 단위로 비교해 추가·삭제·변경·동일 줄을 보여 주고, 바뀐 줄 안에서는 글자 단위로 바뀐 부분까지 강조합니다. 나란히 보기와 합쳐 보기(Unified) 전환, 공백·빈 줄·대소문자 무시 옵션, 한글 정규화(NFC) 옵션(기본 켬), CRLF→LF 줄바꿈 정규화, 문서·JSON 예시, 두 입력 바꾸기, 전체 초기화, Unified 텍스트 복사, .diff·.txt 저장, HTML 리포트 내보내기를 제공합니다.</p>
+      </details>
+      <details>
+        <summary>입력한 텍스트가 서버로 전송되거나 어디에 저장되나요?</summary>
+        <p>아니요. 모든 비교는 100% 브라우저 안에서만 이루어집니다. 서버로 보내는 요청이 없고, 외부 스크립트·CDN·분석 도구를 불러오지 않으며, 쿠키나 브라우저 저장소에도 아무것도 쓰지 않습니다. 페이지를 새로고침하면 입력한 내용과 결과는 사라집니다. 내려받은 파일은 사용자의 기기에만 저장됩니다.</p>
+      </details>
+      <details>
+        <summary>줄 단위 비교는 어떤 방식으로 계산되나요?</summary>
+        <p>외부 라이브러리 없이 직접 구현한 Myers O((N+M)·D) 알고리즘을 씁니다. 전체 LCS 2차원 표를 만들지 않고, 정방향과 역방향 탐색이 가운데에서 만나는 지점(중간 스네이크)을 찾아 범위를 반으로 나눠 처리하므로 메모리를 N+M 수준으로 유지합니다. 같은 입력이면 항상 같은 결과가 나오며, 테스트에서는 작은 무작위 입력 수백 건을 LCS 기준 최소 편집 횟수와 대조해 검증했습니다.</p>
+      </details>
+      <details>
+        <summary>글자 단위 강조는 어떻게 동작하나요? 한글 조사 하나만 바뀌어도 잡아 주나요?</summary>
+        <p>네. 같은 개수로 대응하는 삭제·추가 묶음(1:1 포함)에서 두 줄을 grapheme 단위로 나눈 뒤 글자 단위 Myers diff를 한 번 더 돌려 바뀐 구간만 강조합니다. 예를 들어 사과가 맛있다가 사과는 맛있다로 바뀌면 가와 는만 정확히 강조됩니다. 글자 나누기는 Intl.Segmenter의 grapheme 단위를 쓰고, 지원하지 않는 환경에서는 코드 포인트 단위로 대체합니다. 이모지 ZWJ 조합(가족 이모지 등)과 결합 문자(e + 악센트)도 한 글자로 묶어 다룹니다. 아주 긴 줄(두 줄 합 2,000 grapheme 초과)이나 전체 인라인 강조 대상 합 50,000자 초과 분은 줄 단위 변경으로만 표시합니다.</p>
+      </details>
+      <details>
+        <summary>공백 무시·빈 줄 무시·대소문자 무시·한글 정규화 옵션은 각각 무엇을 하나요?</summary>
+        <p>공백 무시는 줄 안의 연속 공백과 탭을 한 칸으로 줄이고 줄 앞뒤 공백을 뺀 것으로 보고 비교합니다. 빈 줄 무시는 빈 줄과 공백만 있는 줄을 비교 대상에서 뺍니다. 대소문자 무시는 영문 A와 a를 같은 글자로 봅니다. 한글 정규화(NFC)는 기본 켜져 있으며, 맥에서 복사한 자모 분리형(NFD) 한글과 윈도우 완성형(NFC) 한글을 같은 글자로 보고 비교합니다. 네 옵션은 비교 판정에만 쓰이고 화면과 리포트의 글자는 원문 그대로 표시합니다.</p>
+      </details>
+      <details>
+        <summary>맥에서 복사한 한글과 윈도우 한글이 모두 변경으로 나오는 이유가 있나요? (NFC·NFD)</summary>
+        <p>맥은 한글을 자모가 분리된 NFD 형태로 저장하는 경우가 있고, 윈도우는 완성형 NFC를 씁니다. 눈에는 똑같아 보여도 유니코드 코드가 달라서 일반 비교에서는 모든 줄이 변경으로 보일 수 있습니다. 이 도구는 기본 켜짐인 한글 정규화(NFC) 옵션으로 비교할 때만 두 형태를 모두 NFC로 맞춰 비교하고, 화면 표시·다운로드·복사본은 원문 그대로 유지합니다. 옵션을 끄면 두 형태를 다른 글자로 취급합니다. 윈도우에서 붙여넣은 글의 CRLF 줄바꿈과 옛 맥의 CR 줄바꿈도 비교 전에 LF로 자동 정규화합니다.</p>
+      </details>
+      <details>
+        <summary>추가·삭제·변경·동일 줄 통계는 어떻게 세나요?</summary>
+        <p>추가는 원본에 대응하는 줄 없이 새로 생긴 줄, 삭제는 수정본에 대응하는 줄 없이 사라진 줄, 변경은 같은 자리에서 줄 수가 같은 삭제·추가 묶음이 1:1로 대응한 줄, 동일은 양쪽에 똑같이 남은 줄입니다. 삭제 2줄이 추가 1줄로 바뀐 것처럼 줄 수가 다르면 겹치는 1줄을 변경으로 묶고 나머지 1줄은 삭제로 셉니다. 합쳐 보기에서는 변경 줄을 모두 빼기(&minus;)로 먼저, 더하기(+)로 나중에 보여 줍니다.</p>
+      </details>
+      <details>
+        <summary>입력 길이 제한이 있나요? (칸별 기준)</summary>
+        <p>입력 상한은 칸별 기준입니다. 각 입력 칸마다 최대 3,000줄 · 200,000자까지 비교할 수 있고, 두 칸 합산 최대 6,000줄 · 400,000자입니다. 한 칸이라도 3,000줄을 넘거나 200,000자를 넘으면 비교를 시작하지 않고 입력이 너무 큽니다 안내를 즉시 표시합니다. 이 상한은 아주 큰 텍스트로 탭이 멈추는 일을 막기 위한 것입니다. 상한 안에서도 아주 긴 줄(두 줄 합 2,000 grapheme를 넘는 변경 줄)은 글자 단위 강조를 생략하고, 전체 인라인 강조 대상 합이 50,000자를 넘으면 남은 줄은 줄 단위 변경으로만 표시해 계산 시간을 지킵니다.</p>
+      </details>
+      <details>
+        <summary>나란히 보기와 합쳐 보기는 무엇이 다른가요?</summary>
+        <p>나란히 보기는 원본을 왼쪽, 수정본을 오른쪽에 같은 줄 높이로 맞춰 놓고 삭제·추가·변경을 나란히 보여 줍니다. 합쳐 보기는 표준 Unified diff처럼 한 줄씩 공백(동일)·&minus;(삭제)·+(추가) 기호를 붙여 한 열에 보여 줍니다. 두 보기 모두 같은 비교 결과를 쓰며, 바뀐 줄 안의 바뀐 글자를 더 진한 색으로 강조합니다.</p>
+      </details>
+      <details>
+        <summary>Unified 복사와 .diff·.txt·HTML 리포트 내보내기는 어떤 형식인가요?</summary>
+        <p>Unified 복사는 --- 원본, +++ 수정본 머리말과 문맥 3줄짜리 헝크 헤더로 이루어진 표준 Unified diff 텍스트입니다. .diff 저장은 같은 내용을 파일로 내려받고, .txt 저장은 옵션·통계 요약을 앞에 붙인 텍스트 리포트를 내려받습니다. HTML 리포트는 자체 포함 CSS와 표로 색과 글자 강조를 살린 문서이며, 스크립트와 외부 리소스가 없습니다.</p>
+      </details>
+      <details>
+        <summary>입력에 스크립트 태그나 HTML 코드를 넣어도 안전한가요?</summary>
+        <p>네. 화면 표시는 모든 글자를 textContent와 DOM 노드 생성으로만 넣기 때문에 스크립트 태그나 HTML 코드가 실행되지 않고 글자 그대로 보입니다. HTML 리포트로 내보낼 때도 모든 사용자 텍스트·이름·제목에서 &amp;, &lt;, &gt;, 큰따옴표, 작은따옴표를 모두 이스케이프한 뒤 조립하므로 리포트 안에서도 코드가 실행되지 않습니다.</p>
+      </details>
+      <details>
+        <summary>회원가입·설치·결제가 필요한가요?</summary>
+        <p>아니요. 무료이고 회원가입·설치·워터마크·횟수 제한이 없습니다. 인터넷에 연결된 브라우저에서 페이지를 열면 바로 쓸 수 있고, 페이지를 연 뒤에는 연결을 끊어도 비교 계산과 저장이 그대로 동작합니다.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<section class="more-tools" aria-labelledby="moreToolsTitle">
+  <div class="wrap">
+    <h2 id="moreToolsTitle">디지털 꿀팁 연구소 다른 무료 도구</h2>
+    <p class="more-tools-lead">설치·회원가입 없이 브라우저에서 바로 쓰는 도구입니다. 입력한 내용은 서버로 보내지 않습니다.</p>
+    <ul class="tool-cards">
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/pdf-tools/">
+          <span class="tool-mark" aria-hidden="true">PDF</span>
+          <span class="tool-name">PDF 도구</span>
+          <span class="tool-desc">합치기 · 분할·페이지 추출 · 이미지↔PDF</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/image-tools/">
+          <span class="tool-mark" aria-hidden="true">IMG</span>
+          <span class="tool-name">이미지 도구</span>
+          <span class="tool-desc">용량 줄이기 · 리사이즈 · WebP/JPG/PNG 변환</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/image-crop/">
+          <span class="tool-mark" aria-hidden="true">CROP</span>
+          <span class="tool-name">이미지 자르기</span>
+          <span class="tool-desc">자르기 · 회전 · 반전, 비율 프리셋</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/exif-cleaner/">
+          <span class="tool-mark" aria-hidden="true">EXIF</span>
+          <span class="tool-name">EXIF 제거기</span>
+          <span class="tool-desc">사진 EXIF·GPS 위치 정보 확인·삭제, 자동 재검사</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/text-counter/">
+          <span class="tool-mark" aria-hidden="true">123</span>
+          <span class="tool-name">글자수 계산기</span>
+          <span class="tool-desc">글자수·바이트(UTF-8·EUC-KR·NEIS) 계산</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/qr-maker/">
+          <span class="tool-mark" aria-hidden="true">QR</span>
+          <span class="tool-name">QR 메이커</span>
+          <span class="tool-desc">Wi-Fi · URL · 텍스트 QR 생성, SVG/PNG 저장</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/password-gen/">
+          <span class="tool-mark" aria-hidden="true">#</span>
+          <span class="tool-name">비밀번호 생성기</span>
+          <span class="tool-desc">비밀번호·패스프레이즈·PIN 생성과 강도 검사</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/unit-calc/">
+          <span class="tool-mark" aria-hidden="true">%</span>
+          <span class="tool-name">퍼센트·날짜·급여 계산기</span>
+          <span class="tool-desc">할인·증감률 · D-day · 시급↔연봉 환산</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/unit-converter/">
+          <span class="tool-mark" aria-hidden="true">↔</span>
+          <span class="tool-name">단위 변환기</span>
+          <span class="tool-desc">길이 · 무게 · 넓이(평) · 온도 · 데이터 · 속도 변환</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/lotto-gen/">
+          <span class="tool-mark" aria-hidden="true">6/45</span>
+          <span class="tool-name">로또 번호 생성기</span>
+          <span class="tool-desc">포함수·제외수 설정, 보너스 번호, 1–10게임</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/utm-builder/">
+          <span class="tool-mark" aria-hidden="true">UTM</span>
+          <span class="tool-name">UTM 링크 빌더</span>
+          <span class="tool-desc">캠페인 UTM 링크 생성·분해, TXT/CSV 저장</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/prompt-builder/">
+          <span class="tool-mark" aria-hidden="true">PRMT</span>
+          <span class="tool-name">프롬프트 생성기</span>
+          <span class="tool-desc">규칙 기반 프롬프트 템플릿 조합, 전체 복사·TXT 저장</span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="https://k5w97d6dgb-dot.github.io/json-formatter/">
+          <span class="tool-mark" aria-hidden="true">{}</span>
+          <span class="tool-name">JSON 포맷터</span>
+          <span class="tool-desc">JSON 정렬·압축·검증, 오류 줄·열, 트리 보기</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span class="trust-badge small"><span class="dot" aria-hidden="true"></span>100% 브라우저 로컬 처리 · 서버 전송 없음 · 외부 라이브러리 0</span>
+    <p class="footer-links">
+      <a href="#tool">텍스트 비교</a> · <a href="#howto">사용법</a> · <a href="#guide">읽는 법</a> · <a href="#faq">FAQ</a> · <a href="https://k5w97d6dgb-dot.github.io/">전체 도구 허브</a> · <a href="https://nam100205.tistory.com/">디지털 꿀팁 블로그</a>
+    </p>
+    <p class="footer-note">© <span id="year">2026</span> 디지털 꿀팁 연구소 (Digital Tips Lab) · 서버 없이 브라우저에서만 비교합니다</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="alert" aria-live="assertive" hidden></div>
+
+<script src="calc.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
