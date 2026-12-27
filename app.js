@@ -339,14 +339,24 @@
     showEmptyMessage(el.diffUnified, msg);
   }
 
-  /* 인라인 글자 강조 총량 상한(50,000자) 초과 안내 */
+  /* 인라인 글자 강조 생략 안내: 총량 상한(50,000자) 초과 줄 · 두 줄 합 2,000 grapheme 초과 긴 줄 */
   function setInlineLimitNote(res) {
     if (!el.inlineLimitNote) return;
     if (res && res.ok && res.inlineLimited) {
+      var skipped = res.inlineSkipped || 0;
+      var longLines = res.inlineLongLines || 0;
+      var parts = [];
+      if (skipped > 0) {
+        parts.push('인라인 글자 강조는 두 입력을 합쳐 총 ' +
+          fmt(res.inlineMaxTotalChars || 50000) + '자까지만 표시합니다. 상한을 넘는 변경 줄 ' +
+          fmt(skipped) + '줄은 줄 단위 변경으로만 표시했습니다.');
+      }
+      if (longLines > 0) {
+        parts.push('두 줄을 합쳐 ' + fmt(res.inlineMaxGraphemes || 2000) +
+          ' grapheme을 넘는 긴 줄 ' + fmt(longLines) + '줄은 글자 단위 강조를 생략하고 줄 전체를 변경으로 표시했습니다.');
+      }
       el.inlineLimitNote.hidden = false;
-      el.inlineLimitNote.textContent = '인라인 글자 강조는 두 입력을 합쳐 총 ' +
-        fmt(res.inlineMaxTotalChars || 50000) + '자까지만 표시합니다. 상한을 넘는 변경 줄 ' +
-        fmt(res.inlineSkipped || 0) + '줄은 줄 단위 변경으로만 표시했습니다.';
+      el.inlineLimitNote.textContent = parts.join(' ');
     } else {
       el.inlineLimitNote.hidden = true;
       el.inlineLimitNote.textContent = '';

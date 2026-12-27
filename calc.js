@@ -16,9 +16,12 @@
      줄 내용은 원문 그대로 유지한다.
    - 옵션: 공백 무시(연속 공백·앞뒤 공백) · 빈 줄 무시 · 대소문자 무시 ·
      한글 정규화(NFC, 기본 켬 — 비교 키에만 적용하고 화면·저장본은 원문 유지).
-   - 인라인 강조는 단일 줄 쌍 두 줄 합 2,000 grapheme 을 넘으면 생략하고,
+   - 인라인 강조는 단일 줄 쌍 두 줄 합 2,000 grapheme 을 넘으면(긴 줄, row.longLine)
+     글자 단위 강조를 생략하고 줄 전체를 변경으로 표시하며,
      전체 인라인 강조 대상 합이 50,000자(INLINE_MAX_TOTAL_CHARS)를 넘으면 남은 줄은
-     줄 단위 변경으로만 표시한다(inlineLimited · inlineSkipped).
+     줄 단위 변경으로만 표시한다. 두 생략을 모두 합쳐 inlineLimited 로 알리고
+     (inlineSkipped · inlineLongLines), 공백 무시 ON 에서는 접힌 공백을 원문 grapheme
+     범위에 매핑해 실제 의미가 바뀐 글자만 변경으로 강조한다.
    - 내보내기: Unified diff 텍스트(문맥 3줄), 텍스트 리포트, HTML 리포트.
      HTML 리포트는 모든 사용자 텍스트·이름·제목을 &, <, >, ", ' 다섯 글자 모두
      이스케이프한 뒤 조립한다(원문을 태그로 해석하지 않는다). */
@@ -348,6 +351,57 @@ var TextDiffCore = (function () {
     list.push({ text: text, changed: changed });
   }
 
+  function isWhitespaceGrapheme(g) {
+    return /^\s+$/.test(g);
+  }
+
+  /* 원문 grapheme 배열 → 비교 키 단위 배열(정규화 인덱스 ↔ 원문 인덱스 매핑).
+     각 단위는 정규화된 비교 키(key)와 원문 grapheme 범위 [start, end)를 가진다.
+     공백 무시 ON이면 normalizeKey 와 같은 규칙으로 연속 공백을 키 ' ' 하나로 접고
+     앞뒤 공백은 키에서 뺀다. 키에서 빠진 앞뒤 공백 grapheme 은 어느 단위에도 속하지
+     않으므로 changed 판정이 false 로 남아 원문 그대로(강조 없음) 표시된다. */
+  function buildInlineUnits(graphemes, options) {
+    var ignoreWhitespace = !!(options && options.ignoreWhitespace);
+    var ignoreCase = !!(options && options.ignoreCase);
+    var normalizeNfc = !(options && options.normalizeNfc === false); /* 기본 켬 */
+    var units = [];
+    var i = 0;
+    while (i < graphemes.length) {
+      var g = graphemes[i];
+      if (ignoreWhitespace && isWhitespaceGrapheme(g)) {
+        var j = i;
+        while (j < graphemes.length && isWhitespaceGrapheme(graphemes[j])) j++;
+        var leading = units.length === 0;
+        var trailing = j >= graphemes.length;
+        if (!leading && !trailing) units.push({ key: ' ', start: i, end: j });
+        i = j;
+        continue;
+      }
+      var k = normalizeNfc ? nfc(g) : g;
+      if (ignoreCase) k = k.toLowerCase();
+      units.push({ key: k, start: i, end: i + 1 });
+      i++;
+    }
+    return units;
+  }
+
+  /* changed 표시가 같은 원문 grapheme 끼리 이어 붙여 세그먼트로 만든다. */
+  function pushOriginalSegments(out, graphemes, changedFlags) {
+    var start = 0;
+    for (var i = 1; i <= graphemes.length; i++) {
+      if (i === graphemes.length || changedFlags[i] !== changedFlags[start]) {
+        pushSegment(out, graphemes.slice(start, i).join(''), changedFlags[start]);
+        start = i;
+      }
+    }
+  }
+
+  function markChangedUnits(units, start, count, changedFlags) {
+    for (var u = start; u < start + count; u++) {
+      for (var g = units[u].start; g < units[u].end; g++) changedFlags[g] = true;
+    }
+  }
+
   function inlineSegments(oldText, newText, options) {
     var a = segmentGraphemes(oldText);
     var b = segmentGraphemes(newText);
@@ -360,32 +414,28 @@ var TextDiffCore = (function () {
       pushSegment(right, b.join(''), true);
       return { left: left, right: right, inline: false };
     }
-    var ignoreCase = !!(options && options.ignoreCase);
-    var normalizeNfc = !(options && options.normalizeNfc === false); /* 기본 켬 */
-    var keyA = new Array(a.length);
-    var keyB = new Array(b.length);
+    /* 정규화(공백 접기·대소문자·NFC)된 키 단위로 diff 하고,
+       바뀐 키 단위가 덮는 원문 grapheme 범위만 changed 로 표시한다. */
+    var unitsA = buildInlineUnits(a, options);
+    var unitsB = buildInlineUnits(b, options);
+    var keyA = new Array(unitsA.length);
+    var keyB = new Array(unitsB.length);
     var i;
-    for (i = 0; i < a.length; i++) {
-      var ka = normalizeNfc ? nfc(a[i]) : a[i];
-      keyA[i] = ignoreCase ? ka.toLowerCase() : ka;
-    }
-    for (i = 0; i < b.length; i++) {
-      var kb = normalizeNfc ? nfc(b[i]) : b[i];
-      keyB[i] = ignoreCase ? kb.toLowerCase() : kb;
-    }
+    for (i = 0; i < unitsA.length; i++) keyA[i] = unitsA[i].key;
+    for (i = 0; i < unitsB.length; i++) keyB[i] = unitsB[i].key;
 
     var blocks = diffBlocks(keyA, keyB);
+    var changedA = new Array(a.length);
+    var changedB = new Array(b.length);
+    for (i = 0; i < a.length; i++) changedA[i] = false;
+    for (i = 0; i < b.length; i++) changedB[i] = false;
     for (var k = 0; k < blocks.length; k++) {
       var blk = blocks[k];
-      if (blk.type === 'equal') {
-        pushSegment(left, a.slice(blk.aStart, blk.aStart + blk.count).join(''), false);
-        pushSegment(right, b.slice(blk.bStart, blk.bStart + blk.count).join(''), false);
-      } else if (blk.type === 'delete') {
-        pushSegment(left, a.slice(blk.aStart, blk.aStart + blk.count).join(''), true);
-      } else {
-        pushSegment(right, b.slice(blk.bStart, blk.bStart + blk.count).join(''), true);
-      }
+      if (blk.type === 'delete') markChangedUnits(unitsA, blk.aStart, blk.count, changedA);
+      else if (blk.type === 'insert') markChangedUnits(unitsB, blk.bStart, blk.count, changedB);
     }
+    pushOriginalSegments(left, a, changedA);
+    pushOriginalSegments(right, b, changedB);
     return { left: left, right: right, inline: true };
   }
 
@@ -396,6 +446,7 @@ var TextDiffCore = (function () {
     var stats = { added: 0, removed: 0, changed: 0, same: 0 };
     var inlineChars = 0; /* 인라인 강조를 시도한 두 줄 글자 수 합 */
     var inlineSkipped = 0; /* 총량 상한(50,000자) 초과로 인라인 강조를 생략한 변경 줄 수 */
+    var inlineLongLines = 0; /* 두 줄 합 2,000 grapheme 초과(row.longLine)로 글자 단위 강조를 생략한 변경 줄 수 */
     var i = 0;
     while (i < blocks.length) {
       var blk = blocks[i];
@@ -442,7 +493,10 @@ var TextDiffCore = (function () {
               row.leftSegments = seg.left;
               row.rightSegments = seg.right;
               row.inline = true;
-              if (!seg.inline) row.longLine = true; /* 단일 줄 쌍 2,000 grapheme 초과 → 줄 전체 강조 */
+              if (!seg.inline) {
+                row.longLine = true; /* 단일 줄 쌍 2,000 grapheme 초과 → 줄 전체 강조 */
+                inlineLongLines++;
+              }
             }
           }
           rows.push(row);
@@ -481,7 +535,10 @@ var TextDiffCore = (function () {
       }
       i++;
     }
-    return { rows: rows, stats: stats, inlineChars: inlineChars, inlineSkipped: inlineSkipped };
+    return {
+      rows: rows, stats: stats,
+      inlineChars: inlineChars, inlineSkipped: inlineSkipped, inlineLongLines: inlineLongLines
+    };
   }
 
   /* ── 메인 비교 ─────────────────────────────────────────────────── */
@@ -529,8 +586,10 @@ var TextDiffCore = (function () {
       rows: built.rows,
       inlineChars: built.inlineChars,
       inlineSkipped: built.inlineSkipped,
-      inlineLimited: built.inlineSkipped > 0,
+      inlineLongLines: built.inlineLongLines,
+      inlineLimited: built.inlineSkipped > 0 || built.inlineLongLines > 0,
       inlineMaxTotalChars: INLINE_MAX_TOTAL_CHARS,
+      inlineMaxGraphemes: INLINE_MAX_GRAPHEMES,
       unified: ''
     };
     res.unified = buildUnified(res, { leftName: '원본', rightName: '수정본' });
@@ -636,6 +695,25 @@ var TextDiffCore = (function () {
     return lines.join('\n');
   }
 
+  /* ── 인라인 강조 생략 사유 ─────────────────────────────────────── */
+
+  /* 총량 상한(50,000자) 초과와 긴 줄(두 줄 합 2,000 grapheme 초과) 생략을 구분해 안내한다. */
+  function inlineLimitReasons(result) {
+    var reasons = [];
+    if (!result || !result.ok) return reasons;
+    var skipped = result.inlineSkipped || 0;
+    var longLines = result.inlineLongLines || 0;
+    if (skipped > 0) {
+      reasons.push('총량 상한(' + fmtNumber(INLINE_MAX_TOTAL_CHARS) + '자) 초과로 남은 ' +
+        fmtNumber(skipped) + '줄은 줄 단위 변경으로만 표시');
+    }
+    if (longLines > 0) {
+      reasons.push('두 줄 합 ' + fmtNumber(INLINE_MAX_GRAPHEMES) +
+        ' grapheme을 넘는 긴 줄 ' + fmtNumber(longLines) + '줄은 글자 단위 강조를 생략하고 줄 전체를 변경으로 표시');
+    }
+    return reasons;
+  }
+
   /* ── 텍스트 리포트(.txt) ────────────────────────────────────────── */
 
   function buildTextReport(result, meta) {
@@ -648,8 +726,8 @@ var TextDiffCore = (function () {
     out.push('원본 이름: ' + cleanName(meta.leftName, '원본') + ' / 수정본 이름: ' + cleanName(meta.rightName, '수정본'));
     out.push('옵션: ' + optionSummary(opts));
     if (result && result.inlineLimited) {
-      out.push('인라인 강조: 총량 상한(' + fmtNumber(INLINE_MAX_TOTAL_CHARS) + '자) 초과로 남은 ' +
-        fmtNumber(result.inlineSkipped || 0) + '줄은 줄 단위 변경으로만 표시');
+      var textLimitReasons = inlineLimitReasons(result);
+      if (textLimitReasons.length) out.push('인라인 강조: ' + textLimitReasons.join(' · '));
     }
     out.push('통계: 추가 ' + fmtNumber(s.added || 0) + '줄 · 삭제 ' + fmtNumber(s.removed || 0) +
       '줄 · 변경 ' + fmtNumber(s.changed || 0) + '줄 · 동일 ' + fmtNumber(s.same || 0) + '줄');
@@ -764,8 +842,10 @@ var TextDiffCore = (function () {
       '원본: ' + escapeHtml(leftName) + ' · 수정본: ' + escapeHtml(rightName) + '</p>');
     out.push('<p class="report-meta">옵션: ' + escapeHtml(optionSummary(opts)) + '</p>');
     if (result && result.inlineLimited) {
-      out.push('<p class="report-meta">인라인 강조: 총량 상한(' + fmtNumber(INLINE_MAX_TOTAL_CHARS) +
-        '자) 초과로 남은 ' + fmtNumber(result.inlineSkipped || 0) + '줄은 줄 단위 변경으로만 표시</p>');
+      var htmlLimitReasons = inlineLimitReasons(result);
+      if (htmlLimitReasons.length) {
+        out.push('<p class="report-meta">인라인 강조: ' + escapeHtml(htmlLimitReasons.join(' · ')) + '</p>');
+      }
     }
     out.push('<ul class="report-stats">');
     out.push('<li>추가 <strong>' + fmtNumber(s.added || 0) + '</strong>줄</li>');
@@ -890,6 +970,7 @@ var TextDiffCore = (function () {
     normalizeOptions: normalizeOptions,
     normalizeKey: normalizeKey,
     optionSummary: optionSummary,
+    inlineLimitReasons: inlineLimitReasons,
     diffBlocks: diffBlocks,
     segmentGraphemes: segmentGraphemes,
     inlineSegments: inlineSegments,
